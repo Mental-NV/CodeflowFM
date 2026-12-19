@@ -104,6 +104,12 @@ To deploy manually after the workflow is on the default branch: **Actions → St
 
 For a rollback, revert the bad commit and push the revert to `master`; the workflow rebuilds and redeploys the reverted source.
 
+## Cache verification
+
+The build writes [`_headers`](../_headers) to the upload root and limits immutable caching to the current release. The staging and production jobs check their public hostnames against the build, including the root HTML, versioned JavaScript modules, stylesheet, catalog and cache directives. See [cache behavior after deployment](../README.md#cache-behavior-after-deployment).
+
+If a custom domain still shows an old design, compare its response with the corresponding `pages.dev` URL. Remove or narrow any cache rule that overrides HTML revalidation, then purge affected URLs on that domain. See [Cloudflare Pages caching](https://developers.cloudflare.com/pages/configuration/serving-pages/#caching-and-performance).
+
 ## Troubleshooting
 
 | Symptom | Check |

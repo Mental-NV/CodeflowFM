@@ -98,6 +98,9 @@ jobs:
           # Match this project's production branch to update its root hostname.
           command: pages deploy dist --project-name=test-codeflowfm --branch=staging --commit-hash=${{ github.sha }}
 
+      - name: Verify staging files and cache headers
+        run: node scripts/verify-deployment.mjs https://test-codeflowfm.pages.dev/
+
       - name: Add staging links to run summary
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
@@ -114,6 +117,12 @@ jobs:
       group: cloudflare-pages-production
       cancel-in-progress: false
     steps:
+      - name: Check out deployment verifier
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
@@ -144,6 +153,9 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4'
           command: pages deploy dist --project-name=codeflowfm --branch=master --commit-hash=${{ github.sha }}
+
+      - name: Verify production files and cache headers
+        run: node scripts/verify-deployment.mjs https://codeflowfm.pages.dev/
 
       - name: Add deployment link to run summary
         if: steps.deploy.outcome == 'success'
@@ -184,6 +196,18 @@ jobs:
             fi
           done
           exit "$missing"
+
+      - name: Check out deployment verifier
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
 
       - name: Download tested build
         uses: actions/download-artifact@v8
@@ -226,33 +250,10 @@ jobs:
           resource-group-name: ${{ env.AZURE_RESOURCE_GROUP }}
           package: dist/
 
-      - name: Verify Azure serves the tested static files
+      - name: Verify Azure files and cache headers
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.webapp-url }}
-        shell: bash
-        run: |
-          for attempt in {1..12}; do
-            ready=true
-            for file in index.html assets/stations.json src/app.js src/styles.css; do
-              path="$file"
-              if [[ "$file" == index.html ]]; then path=''; fi
-              if ! curl --fail --silent --show-error --connect-timeout 10 --max-time 20 \
-                --output "$RUNNER_TEMP/azure-response" "${DEPLOYMENT_URL%/}/$path" || \
-                ! cmp --silent "dist/$file" "$RUNNER_TEMP/azure-response"; then
-                echo "Azure has not served the tested $file yet."
-                ready=false
-                break
-              fi
-            done
-            if [[ "$ready" == true ]]; then
-              echo 'Azure serves the tested HTML, catalog, JavaScript, and CSS.'
-              exit 0
-            fi
-            echo "Azure site not ready (attempt $attempt/12)."
-            if (( attempt < 12 )); then sleep 10; fi
-          done
-          echo '::error::Azure did not serve the tested static files after deployment. Check App Service diagnostics and docs/05-azure-app-service-deployment.md.'
-          exit 1
+        run: node scripts/verify-deployment.mjs "$DEPLOYMENT_URL"
 
       - name: Add Azure deployment link to run summary
         env:

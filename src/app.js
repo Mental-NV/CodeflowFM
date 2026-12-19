@@ -11,10 +11,13 @@ const adjustableVolume = !hideVolumeControl(navigator);
 if (adjustableVolume) audio.volume = preferences.volume;
 audio.muted = preferences.muted;
 const cards = new Map();
-const fallbackArt = './assets/favicon.svg';
+// The document stays at the site root. Resolve local data and images alongside
+// this module, including when a build is hosted in a subdirectory.
+const appRoot = new URL('../', import.meta.url);
+const fallbackArt = new URL('./assets/favicon.svg', appRoot).href;
 
 function setArtwork(image, url) {
-  const source = url || fallbackArt;
+  const source = url ? new URL(url, appRoot).href : fallbackArt;
   // A failed cover should stay on the neutral mark across volume/state changes.
   if (image.dataset.cover === source) return;
   image.dataset.cover = source;
@@ -200,7 +203,7 @@ window.addEventListener('offline', () => {
 });
 
 async function readJSON(path) {
-  const response = await fetch(path, { signal: AbortSignal.timeout(15000) });
+  const response = await fetch(new URL(path, appRoot), { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error(`Could not load ${path}`);
   return response.json();
 }

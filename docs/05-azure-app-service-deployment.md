@@ -58,6 +58,8 @@ The build includes the repository's `web.config` to map `.json` files to `applic
 
 The deployment replaces the selected app's content, so use a dedicated app. Production deployments to Azure are serialized. Cloudflare's existing production and PR staging deployments continue separately; an Azure configuration/deployment failure marks its job and the workflow as failed without preventing the independent Cloudflare job from running.
 
-The job retries requests after deployment and compares the live root HTML, station catalog, JavaScript, and CSS against the downloaded build. A 503 response, placeholder page, or stale file fails the job instead of reporting a healthy deployment. After success, open the Azure URL in the run summary, click a station, and verify playback and pause/resume. Revert a bad commit and push to `master` to rebuild and redeploy a previous version.
+The IIS [client cache settings](https://learn.microsoft.com/en-us/iis/configuration/system.webserver/staticcontent/clientcache) in `web.config` require revalidation by default. Only the versioned `releases/` directory gets a one-year immutable lifetime. See [cache behavior after deployment](../README.md#cache-behavior-after-deployment).
+
+The job retries requests after deployment and compares the live root HTML, versioned station catalog, JavaScript modules and CSS against the downloaded build. It checks the cache directives as well. A 503 response, placeholder page, stale file or incorrect cache policy fails the job. After success, open the Azure URL in the run summary, click a station, and verify playback and pause/resume. Revert a bad commit and push to `master` to rebuild and redeploy a previous version.
 
 Actual Azure deployment remains blocked until the resources, OIDC federation/role assignment, GitHub settings, and deployment endpoint access above are in place. These cannot be validated by the local test/build commands.

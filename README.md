@@ -27,6 +27,14 @@ Upload the contents of `dist/` to any static web host. It works at a domain root
 node scripts/serve.mjs --dist --port 4174
 ```
 
+### Cache behavior after deployment
+
+`npm run build` replaces the generated `dist/` directory. The root HTML revalidates on each visit with `Cache-Control: no-cache`. The build puts the scripts, stylesheet, local images, catalog and playlists under `releases/<content-hash>/`. Changing any of them changes the URLs of the whole set, including modules imported by `app.js`. Unchanged builds reuse the same URLs. A change only to HTML reuses the existing assets.
+
+Deploy all of `dist/`, including `_headers` for Cloudflare Pages and `web.config` for IIS. For other hosts, configure HTML and the legacy `src/` and `assets/` paths to revalidate. Only `releases/` should return `Cache-Control: public, max-age=31536000, immutable`. The legacy paths keep previous HTML working during the transition. For manual uploads, publish the release files before replacing the HTML.
+
+The new UI appears on the next page load. Already open tabs keep playing. A browser that cached the page before this policy was deployed may need one hard refresh. To check a deployment against the current build, run `node scripts/verify-deployment.mjs https://codeflowfm.pages.dev/` with the target site URL.
+
 ### Deploy to Cloudflare Pages
 
 GitHub Actions runs all tests and builds each pull request targeting `master`, then deploys the tested build to the separate staging project at **https://test-codeflowfm.pages.dev/**. Opening, reopening, or updating a PR triggers this pipeline. PRs from forks and Dependabot run checks only. All PRs share staging, so it serves the last completed successful deployment.

@@ -96,7 +96,7 @@ async function loadApp(t, browser, station) {
   replace('ResizeObserver', class { observe() {} });
   replace('fetch', async path => ({
     ok: true,
-    json: async () => path === station?.playlist
+    json: async () => station && path.href === new URL('../' + station.playlist, import.meta.url).href
       ? { schemaVersion: '1.0', station, tracks: [{ url: 'https://example.com/mix.mp3', mime: 'audio/mpeg', durationSec: 7200 }] }
       : { stations: station ? [station] : [] },
   }));

@@ -1,8 +1,8 @@
 # Codeflow FM · Night Signal
 
-**Phase 3 visual proposal** · Static mockups for review. The application and audio behavior are unchanged.
+**Phase 3 visual direction** · Implemented in the static app. These images are the design references.
 
-I recommend **Night Signal**. A listener should be able to choose by looking at the covers, then check the bottom bar hours later and know exactly what is playing. Give the covers the strongest color, the player the clearest type, and the space between them a quiet illustration of a radio tower.
+A listener should be able to choose by looking at the covers, then check the bottom bar hours later and know exactly what is playing. Give the covers the strongest color, the player the clearest type, and the space between them a quiet illustration of a radio tower.
 
 ![Desktop with Future Garage playing and mobile with Lo-Fi Beats playing](./images/night-signal/night-signal.png)
 
@@ -33,11 +33,11 @@ Use [the current CSS](../src/styles.css) for geometry and [the catalog](../asset
 
 ## Visual system
 
-**Artwork.** Give each station one horizon, one light source and a recognizable silhouette. [Future Garage](./images/night-signal/future-garage.webp) uses a cool moon and bending headlights. [Lo-Fi Beats](./images/night-signal/lofi-beats.webp) uses a low sun and crossing wires. Keep lettering out of the images. Both exports are 360 px square.
+**Artwork.** Give each station one horizon, one light source and a recognizable silhouette. [Future Garage](../assets/future-garage.webp) uses a cool moon and bending headlights. [Lo-Fi Beats](../assets/lofi-beats.webp) uses a low sun and crossing wires. Keep lettering out of the images. Both exports are 360 px square.
 
-**Background.** Anchor the [wide landscape](./images/night-signal/horizon-wide.webp) to the lower right of the main area and the [phone landscape](./images/night-signal/horizon-phone.webp) below the cards. Keep the aspect ratio. If the mast would sit behind a card or the chooser overflows, use the plain canvas. The beacon is decorative and stays still in every state. Load the covers first. Listening should never wait for the scenery.
+**Background.** Anchor the [wide landscape](../assets/horizon-wide.webp) to the lower right of the main area and the [phone landscape](../assets/horizon-phone.webp) below the cards. Keep the aspect ratio. If the mast would sit behind a card or the chooser overflows, use the plain canvas. The beacon is decorative and stays still in every state. Load the covers first. Listening should never wait for the scenery.
 
-**Type and identity.** Pair the [signal mark](./images/night-signal/signal.svg) with lowercase **codeflow** and raised **FM**. Use Helvetica Neue or the system sans for the interface, Georgia Italic for “Get into your work.” and Menlo or the system monospace for the caption and times. Use local fonts. The tuning ticks are decorative.
+**Type and identity.** Pair the [signal mark](../assets/favicon.svg) with lowercase **codeflow** and raised **FM**. Use Helvetica Neue or the system sans for the interface, Georgia Italic for “Get into your work.” and Menlo or the system monospace for the caption and times. Use local fonts. The tuning ticks are decorative.
 
 | Element | Desktop | Phone |
 | --- | --- | --- |
@@ -84,4 +84,4 @@ The cover glyph is decorative inside the single station button. Keep keyboard fo
 3. At 320 px wide, with enlarged text and an hour-long mix, do the station, status and controls stay usable? Can a keyboard user reach the last of 12 cards without clipping the focus ring?
 4. During a longer work session, does the illustration remain unobtrusive? Compare the same view with the background hidden.
 
-The mockups establish visual intent. Browser behavior, startup time and listener comprehension still need validation in a playable build.
+The mockups establish visual intent. Check browser behavior, startup time and listener comprehension in the playable build.

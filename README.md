@@ -1,8 +1,8 @@
 # Codeflow FM
 
-Background music listenting app. **Listen live: [https://codeflowfm.pages.dev/](https://codeflowfm.pages.dev/)**
+Continuous background radio for focused work. [Listen live](https://codeflowfm.pages.dev/) or read the [Night Signal design notes](docs/06-art-direction.md).
 
-![Screen](docs/images/screen.png)
+![Night Signal design reference for desktop and mobile](docs/images/night-signal/night-signal.png)
 
 ## Run locally
 

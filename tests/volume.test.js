@@ -33,7 +33,7 @@ test('desktop Chrome, Firefox, and Safari keep volume controls', () => {
 
 // Mobile stubs deliberately accept volume writes: browser identifiers must hide
 // the control even when the previous capability probe would have succeeded.
-async function loadApp(t, browser) {
+async function loadApp(t, browser, station) {
   const originals = new Map();
   const replace = (name, value) => {
     originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
@@ -47,6 +47,16 @@ async function loadApp(t, browser) {
   });
   class Node extends EventTarget {
     attributes = new Map();
+    style = { setProperty(name, value) { this[name] = value; } };
+    children = [];
+    append(...nodes) { this.children.push(...nodes); }
+    querySelector(selector) {
+      for (const node of this.children) {
+        if (selector === '.' + node.className) return node;
+        const match = node.querySelector(selector);
+        if (match) return match;
+      }
+    }
     volumeLevel = 1;
     muted = false;
     currentTime = 0;
@@ -55,6 +65,10 @@ async function loadApp(t, browser) {
     get volume() { return this.volumeLevel; }
     set volume(value) { this.volumeLevel = value; }
     canPlayType() { return 'probably'; }
+    play() { this.paused = false; }
+    pause() { this.paused = true; }
+    load() {}
+    removeAttribute(name) { this.attributes.delete(name); }
     setAttribute(name, value) { this.attributes.set(name, value); }
     getAttribute(name) { return this.attributes.get(name); }
     toggleAttribute() {}
@@ -68,9 +82,9 @@ async function loadApp(t, browser) {
     if (!nodes.has(id)) nodes.set(id, new Node());
     return nodes.get(id);
   };
-  const document = Object.assign(new EventTarget(), { getElementById: element });
+  const document = Object.assign(new EventTarget(), { getElementById: element, createElement: () => new Node() });
   const media = Object.assign(new EventTarget(), { matches: true });
-  let saved = JSON.stringify({ stationId: null, volume: 0.32, muted: false });
+  let saved = JSON.stringify({ stationId: station?.id ?? null, volume: 0.32, muted: false });
   const storage = {
     getItem: () => saved,
     setItem(key, value) { assert.equal(key, STORAGE_KEY); saved = value; },
@@ -80,7 +94,12 @@ async function loadApp(t, browser) {
   replace('navigator', browser);
   replace('Audio', Node);
   replace('ResizeObserver', class { observe() {} });
-  replace('fetch', async () => ({ ok: true, json: async () => ({ stations: [] }) }));
+  replace('fetch', async path => ({
+    ok: true,
+    json: async () => path === station?.playlist
+      ? { schemaVersion: '1.0', station, tracks: [{ url: 'https://example.com/mix.mp3', mime: 'audio/mpeg', durationSec: 7200 }] }
+      : { stations: station ? [station] : [] },
+  }));
   await import(`../src/app.js?browser=${encodeURIComponent(JSON.stringify(browser))}`);
   await new Promise(resolve => setImmediate(resolve));
   return { element, document, saved: () => JSON.parse(saved) };
@@ -109,6 +128,7 @@ test('writable volume UI keeps the slider, applies changes, and unmutes', async 
   const { element, document, saved } = await loadApp(t, { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0 Safari/537.36' });
   assert.equal(element('volume-control').hidden, false);
   assert.equal(element('radio-audio').volume, 0.32);
+  assert.equal(element('volume').style['--volume'], '32%');
   element('volume-toggle').dispatchEvent(new Event('click'));
   assert.equal(document.activeElement, element('volume'));
   const escape = new Event('keydown');
@@ -122,5 +142,40 @@ test('writable volume UI keeps the slider, applies changes, and unmutes', async 
   assert.equal(element('radio-audio').volume, 0.15);
   assert.equal(element('radio-audio').muted, false);
   assert.equal(element('volume-value').value, '15%');
+  assert.equal(element('volume').style['--volume'], '15%');
   assert.equal(saved().volume, 0.15);
+});
+
+test('the player and card distinguish restored, audible, silent and paused playback', async t => {
+  const station = { id: 'radio', name: 'Radio', playlist: './radio.json', artwork: './radio.webp' };
+  const { element } = await loadApp(t, { userAgent: 'Desktop' }, station);
+  const card = element('station-grid').children[0];
+  const audio = element('radio-audio');
+  const check = (state, label, status, hasTrack) => {
+    assert.equal(card.dataset.state, state);
+    assert.equal(card.querySelector('.station-state').textContent, label);
+    assert.equal(element('player').dataset.state, state);
+    assert.equal(element('playback-status').textContent, status);
+    assert.equal(element('track-playback').hidden, !hasTrack);
+  };
+  check('ready', 'Selected', 'Ready to play', false);
+  card.dispatchEvent(new Event('click'));
+  check('loading', 'Loading…', 'Loading…', false);
+  audio.readyState = 3;
+  audio.dispatchEvent(new Event('loadedmetadata'));
+  audio.dispatchEvent(new Event('playing'));
+  audio.currentTime += 0.01;
+  audio.dispatchEvent(new Event('timeupdate'));
+  check('playing', 'On air', 'Playing', true);
+  assert.equal(element('track-info').hidden, true);
+  assert.match(element('track-time').textContent, /2:00:00$/);
+  element('volume').value = '0';
+  element('volume').dispatchEvent(new Event('input'));
+  check('muted', 'Muted', 'Playing · Muted', true);
+  assert.equal(card.getAttribute('aria-disabled'), 'true');
+  element('mute-toggle').dispatchEvent(new Event('click'));
+  check('playing', 'On air', 'Playing', true);
+  element('play-toggle').dispatchEvent(new Event('click'));
+  check('paused', 'Paused', 'Paused', true);
+  assert.equal(card.getAttribute('aria-disabled'), 'false');
 });

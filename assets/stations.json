@@ -4,14 +4,14 @@
       "id": "future-garage",
       "name": "Future Garage",
       "description": "Atmospheric, rhythmic, forward-moving.",
-      "artwork": "./assets/future-garage.svg",
+      "artwork": "./assets/future-garage.webp",
       "playlist": "./assets/future-garage.json"
     },
     {
       "id": "lofi-beats",
       "name": "Lo-Fi Beats",
       "description": "Warm, mellow beats for study and focus.",
-      "artwork": "./assets/lofi-beats.svg",
+      "artwork": "./assets/lofi-beats.webp",
       "playlist": "./assets/lofi-beats.json"
     }
   ]

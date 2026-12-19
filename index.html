@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#171918">
+    <meta name="theme-color" content="#101216">
     <meta name="description" content="Pick a station. Get into your work. Continuous background music with Codeflow FM.">
     <title>Codeflow FM — Background radio</title>
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
@@ -13,13 +13,13 @@
   <body>
     <div class="app-shell">
       <header class="site-header">
-        <a class="brand" href="./" aria-label="Codeflow FM home">codeflow<span class="brand-fm">FM</span></a>
+        <a class="brand" href="./" aria-label="Codeflow FM home"><img src="./assets/favicon.svg" width="38" height="34" alt="">codeflow<span class="brand-fm">FM</span></a>
         <span class="header-caption">Background radio</span>
       </header>
 
-      <main class="main">
+      <main id="main" class="main">
         <div class="intro">
-          <h1>Pick a station.<br><span>Get into your work.</span></h1>
+          <h1>Pick a station. <span>Get into your work.</span></h1>
           <p class="intro-description">Continuous music for whatever needs your attention.</p>
         </div>
         <section id="browser-message" class="browser-message" role="status" aria-labelledby="browser-message-title" hidden>
@@ -36,24 +36,27 @@
         </div>
       </main>
 
-      <footer class="player" aria-label="Radio player">
-        <div class="now-playing">
-          <img id="player-art" class="player-art" src="./assets/future-garage.svg" alt="" hidden>
-          <div class="player-copy">
+      <footer id="player" class="player" aria-label="Radio player">
+        <img id="player-art" class="player-art" alt="" hidden>
+        <div class="player-details">
+          <div class="player-copy" role="status" aria-atomic="true">
             <p id="player-station" class="player-station">Nothing playing</p>
-            <p id="playback-status" class="playback-status" role="status" aria-live="polite">Choose a station to begin.</p>
+            <p id="playback-status" class="playback-status">Choose a station to begin.</p>
           </div>
-        </div>
-        <div class="track-playback">
-          <p id="track-info" class="track-info">No track playing</p>
-          <div class="track-timeline">
-            <progress id="track-progress" class="track-progress" max="1" value="0" aria-label="Track playback progress"></progress>
-            <span id="track-time" class="track-time">0:00 / 0:00</span>
+          <div id="track-playback" class="track-playback" hidden>
+            <p id="track-info" class="track-info"></p>
+            <div class="track-timeline">
+              <progress id="track-progress" class="track-progress" max="1" value="0" aria-label="Track playback progress"></progress>
+              <span id="track-time" class="track-time"></span>
+            </div>
           </div>
         </div>
         <div class="sound-controls">
           <button id="play-toggle" class="play-toggle" type="button" disabled aria-label="Play">
-            <svg id="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 11 7-11 7Z"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path id="play-icon" d="M7 6q0-2 2-1l11 6q2 1 0 2L9 19q-2 1-2-1Z"/>
+              <path id="pause-icon" d="M6 5h4v14H6zm8 0h4v14h-4z" hidden/>
+            </svg>
             <span id="play-label">Play</span>
           </button>
           <button id="mute-toggle" class="mute-toggle" type="button" aria-label="Mute" aria-pressed="false">

@@ -1,5 +1,6 @@
 import { RadioPlayer, prepareStation, readPreferences, savePreferences, hideVolumeControl } from './radio.js';
 import { installScrollbar } from './scrollbar.js';
+import { installLandscape } from './landscape.js';
 
 const element = id => document.getElementById(id);
 const audio = element('radio-audio');
@@ -10,6 +11,20 @@ const adjustableVolume = !hideVolumeControl(navigator);
 if (adjustableVolume) audio.volume = preferences.volume;
 audio.muted = preferences.muted;
 const cards = new Map();
+const fallbackArt = './assets/favicon.svg';
+
+function setArtwork(image, url) {
+  const source = url || fallbackArt;
+  // A failed cover should stay on the neutral mark across volume/state changes.
+  if (image.dataset.cover === source) return;
+  image.dataset.cover = source;
+  image.onerror = () => {
+    image.onerror = null;
+    image.src = fallbackArt;
+  };
+  image.src = source;
+}
+
 let lastMetadata = '';
 let lastSaved = '';
 const player = new RadioPlayer(audio, { onChange: render, onProgress: renderProgress });
@@ -58,16 +73,20 @@ function formatTrackTime(seconds) {
     : `${minutes}:${remainder}`;
 }
 
+function currentTrack() {
+  return player.state === 'playing' || player.state === 'paused'
+    ? player.station?.tracks[player.trackIndex] : null;
+}
+
 function renderProgress() {
+  const track = currentTrack();
+  if (!track) return;
   const audio = player.audio;
-  const track = player.station && !['ready', 'idle', 'unsupported'].includes(player.state)
-    ? player.station.tracks[player.trackIndex] : null;
   // Use the playlist duration until metadata for the active source is available.
-  const duration = track
-    ? (player.pendingOffset === null && audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : track.durationSec)
-    : 0;
+  const duration = player.pendingOffset === null && audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0
+    ? audio.duration : track.durationSec;
   const position = player.pendingOffset ?? audio.currentTime;
-  const elapsed = track && Number.isFinite(position) ? Math.min(duration, Math.max(0, position)) : 0;
+  const elapsed = Number.isFinite(position) ? Math.min(duration, Math.max(0, position)) : 0;
   const time = `${formatTrackTime(elapsed)} / ${formatTrackTime(duration)}`;
   const progress = element('track-progress');
   progress.max = duration || 1;
@@ -81,29 +100,33 @@ function render() {
   const station = player.station;
   const muted = audio.muted || audio.volume === 0;
   const playing = player.state === 'playing';
+  const state = playing && muted ? 'muted' : player.state;
   const unsupported = player.state === 'unsupported';
+  element('player').dataset.state = state;
   element('browser-message').hidden = !unsupported;
   element('chooser-frame').hidden = unsupported;
   const status = {
     idle: 'Choose a station to begin.', ready: 'Ready to play',
-    loading: 'Loading…', playing: muted ? 'Playing · Muted' : 'Playing',
+    loading: 'Loading…', playing: 'Playing', muted: 'Playing · Muted',
     paused: 'Paused', error: player.error, unsupported: 'Browser not supported',
-  }[player.state];
-  element('player-station').textContent = station?.name ?? 'Nothing playing';
-  element('player-station').title = station?.name ?? 'Nothing playing';
-  element('playback-status').textContent = status;
-  element('playback-status').title = status;
-  element('player-art').title = `${station?.name ?? 'Nothing playing'} · ${status}`;
-  element('playback-status').dataset.error = String(player.state === 'error');
+  }[state];
+  // Avoid repeating the live announcement on every step of a volume drag.
+  const name = station?.name ?? 'Nothing playing';
+  const stationLabel = element('player-station');
+  const statusLabel = element('playback-status');
+  if (stationLabel.textContent !== name) stationLabel.textContent = name;
+  if (statusLabel.textContent !== status) statusLabel.textContent = status;
   const artwork = element('player-art');
+  artwork.title = `${name} · ${status}`;
   artwork.hidden = !station;
-  if (station && artwork.getAttribute('src') !== station.artwork) artwork.src = station.artwork;
+  if (station) setArtwork(artwork, station.artwork);
   element('play-toggle').disabled = !station || unsupported;
   const action = player.wantsPlayback ? 'Pause' : 'Play';
   element('play-toggle').setAttribute('aria-label', `${action}${station ? ` ${station.name}` : ''}`);
   element('play-toggle').title = action;
   element('play-label').textContent = action;
-  element('play-icon').firstElementChild.setAttribute('d', player.wantsPlayback ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'm9 5 11 7-11 7Z');
+  element('play-icon').toggleAttribute('hidden', player.wantsPlayback);
+  element('pause-icon').toggleAttribute('hidden', !player.wantsPlayback);
   element('mute-toggle').setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
   element('mute-toggle').title = muted ? 'Unmute' : 'Mute';
   element('mute-toggle').setAttribute('aria-pressed', String(muted));
@@ -111,23 +134,28 @@ function render() {
   element('sound-waves').toggleAttribute('hidden', muted);
   element('sound-cross').toggleAttribute('hidden', !muted);
   if (adjustableVolume) {
-    element('volume').value = String(Math.round(audio.volume * 100));
-    element('volume-value').value = `${Math.round(audio.volume * 100)}%`;
+    const level = Math.round(audio.volume * 100);
+    element('volume').value = String(level);
+    element('volume-value').value = `${level}%`;
+    element('volume').style.setProperty('--volume', `${level}%`);
   }
 
-  const track = station && !['ready', 'idle', 'unsupported'].includes(player.state) ? station.tracks[player.trackIndex] : null;
-  const metadata = [track?.artist, track?.title].filter(Boolean).join(' - ');
-  element('track-info').textContent = metadata || 'No track playing';
+  const track = currentTrack();
+  const metadata = [track?.artist, track?.title].filter(Boolean).join(' – ');
+  element('track-playback').hidden = !track;
+  element('track-info').hidden = !metadata;
+  element('track-info').textContent = metadata;
   element('track-info').title = metadata;
   renderProgress();
+  const cardStatus = {
+    playing: 'On air', muted: 'Muted', loading: 'Loading…', paused: 'Paused', ready: 'Selected', error: 'Unavailable',
+  }[state];
   for (const [id, card] of cards) {
     const current = station?.id === id;
-    card.dataset.current = String(current);
-    card.setAttribute('aria-disabled', String(current && playing));
+    card.dataset.state = current ? state : 'available';
+    card.setAttribute('aria-disabled', String(current && (playing || state === 'loading')));
     const stationState = card.querySelector('.station-state');
-    stationState.textContent = current
-      ? ({ playing: muted ? 'Muted' : 'On air', loading: 'Loading…', paused: 'Paused', ready: 'Selected', error: 'Unavailable' }[player.state] ?? '')
-      : '';
+    stationState.textContent = current ? cardStatus ?? '' : '';
     stationState.hidden = !stationState.textContent;
   }
   document.title = station && playing ? `${station.name} — Codeflow FM` : 'Codeflow FM — Background radio';
@@ -190,13 +218,15 @@ async function loadStations() {
       card.type = 'button';
       card.className = 'station-card';
       card.setAttribute('aria-label', `Tune in to ${station.name}`);
+      const cover = document.createElement('span');
+      cover.className = 'station-cover';
       const artwork = document.createElement('img');
       artwork.className = 'station-art';
-      artwork.src = station.artwork || './assets/future-garage.svg';
       artwork.alt = '';
       artwork.width = 108;
       artwork.height = 108;
-      artwork.addEventListener('error', () => { artwork.src = './assets/future-garage.svg'; }, { once: true });
+      setArtwork(artwork, station.artwork);
+      cover.append(artwork);
       const copy = document.createElement('span');
       for (const [className, text] of [
         ['station-name', station.name], ['station-description', station.description ?? 'Continuous music for your work session.'],
@@ -206,9 +236,13 @@ async function loadStations() {
         span.className = className;
         span.textContent = text;
         span.hidden = className === 'station-state';
+        if (span.hidden) {
+          span.id = `station-state-${cards.size}`;
+          card.setAttribute('aria-describedby', span.id);
+        }
         copy.append(span);
       }
-      card.append(artwork, copy);
+      card.append(cover, copy);
       card.addEventListener('click', () => player.tune(station));
       cards.set(station.id, card);
       element('station-grid').append(card);
@@ -218,12 +252,12 @@ async function loadStations() {
     element('catalog-message').hidden = results.every(result => result.status === 'fulfilled');
     element('catalog-message').textContent = 'Some stations could not load. Refresh the page to try again.';
     render();
+    installLandscape(element('main'), element('station-chooser'), element('station-grid'));
   } catch {
     element('catalog-message').textContent = 'Stations could not load. Refresh the page.';
   }
 }
 
-element('player-art').addEventListener('error', event => { event.target.src = './assets/future-garage.svg'; }, { once: true });
 installScrollbar(element('station-chooser'), element('station-grid'), element('chooser-scrollbar'));
 render();
 if (player.state !== 'unsupported') loadStations();
